@@ -1,0 +1,13 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>We're All In — Teen Sitcom</title>
+<meta name="description" content="We're All In: a teen sitcom audio show from Crossroads Studios. Maya, Pip, Sadie and June, just starting grade 11. Nobody eats lunch alone.">
+<style>body{font-family:system-ui,sans-serif;background:#fff8ec;color:#222;margin:0;padding:24px}main{max-width:720px;margin:auto}img{width:260px;height:260px;object-fit:cover;border-radius:18px;display:block;margin:auto}h1{text-align:center;letter-spacing:.04em}.tag{text-align:center;color:#555}.ep{background:#fff;border:2px solid #ffd166;border-radius:14px;padding:16px;margin:16px 0}audio{width:100%}</style></head>
+<body><main><img src="cover.jpg" alt="We're All In cover — four girls, bold yellow and pink lettering">
+<h1>WE'RE ALL IN</h1><p class="tag">Maya, Pip, Sadie &amp; June — just starting grade 11.<br>Nobody eats lunch alone, nobody cries alone, nobody gets left on read.</p>
+<div id="list"></div><p class="tag">A Crossroads Studios show · New episodes Thursdays</p></main>
+<script>
+fetch('episodes.json').then(r=>r.json()).then(eps=>{
+ document.getElementById('list').innerHTML=eps.map(e=>
+ `<div class="ep"><h2>Episode ${e.n} - ${e.title}</h2><p>${e.desc}</p><p>${e.dur}</p><audio controls preload="none" src="${e.file}"></audio></div>`).join('');
+});
+</script></body></html>
