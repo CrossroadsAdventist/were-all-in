@@ -1,13 +1,168 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>We're All In — Teen Sitcom</title>
 <meta name="description" content="We're All In: a teen sitcom audio show from Crossroads Studios. Maya, Pip, Sadie and June, just starting grade 11. Nobody eats lunch alone.">
-<style>body{font-family:system-ui,sans-serif;background:#fff8ec;color:#222;margin:0;padding:24px}main{max-width:720px;margin:auto}img{width:260px;height:260px;object-fit:cover;border-radius:18px;display:block;margin:auto}h1{text-align:center;letter-spacing:.04em}.tag{text-align:center;color:#555}.ep{background:#fff;border:2px solid #ffd166;border-radius:14px;padding:16px;margin:16px 0}audio{width:100%}</style></head>
+<style>body{font-family:system-ui,sans-serif;background:#fff8ec;color:#222;margin:0;padding:24px}main{max-width:720px;margin:auto}img{width:260px;height:260px;object-fit:cover;border-radius:18px;display:block;margin:auto}h1{text-align:center;letter-spacing:.04em}.tag{text-align:center;color:#555}.ep{background:#fff;border:2px solid #ffd166;border-radius:14px;padding:16px;margin:16px 0}audio{width:100%}
+.q-add{cursor:pointer;border:2px solid #e8a33d;background:#fff;color:#8a5a00;border-radius:999px;padding:8px 14px;font-weight:700;font:inherit}
+.q-add.added{background:#ffd166}
+#queueCard{background:#fff;border:2px solid #e8a33d;border-radius:14px;padding:16px;margin:16px 0}
+#queueCard h2{margin:0 0 4px}
+.q-note{color:#555;font-size:.9rem;margin:0 0 10px}
+#queueList{list-style:none;margin:0;padding:0}
+.q-item{display:flex;align-items:center;gap:8px;background:#fff8ec;border:1px solid #ffd166;border-radius:12px;padding:8px 10px;margin:8px 0;position:relative}
+.q-item.q-dragging{outline:2px solid #e8a33d;z-index:2;opacity:.92}
+.q-handle{flex:0 0 auto;cursor:grab;color:#e8a33d;font-size:1.25rem;padding:10px 8px;touch-action:none;user-select:none;-webkit-user-select:none}
+.q-main{all:unset;flex:1;min-width:0;cursor:pointer;padding:8px 2px;font-weight:600}
+.q-remove{all:unset;flex:0 0 auto;cursor:pointer;color:#888;font-size:1.05rem;padding:10px}
+#queueClear{cursor:pointer;border:2px solid #e8a33d;background:#fff;color:#8a5a00;border-radius:999px;padding:8px 14px;font-weight:700;font:inherit}
+#nowPlaying{font-weight:700;margin:8px 0}
+</style></head>
 <body><main><img src="cover.jpg" alt="We're All In cover — four girls, bold yellow and pink lettering">
 <h1>WE'RE ALL IN</h1><p class="tag">Maya, Pip, Sadie &amp; June — just starting grade 11.<br>Nobody eats lunch alone, nobody cries alone, nobody gets left on read.</p>
+<section id="queueCard" aria-label="Up Next queue" hidden>
+<h2 id="queueHead">Up Next</h2>
+<p class="q-note">These play next, in order. Slide the &#9776; handle to reorder, tap an episode to play it now, or tap &#10005; to remove it.</p>
+<p id="nowPlaying"></p>
+<audio id="queuePlayer" controls preload="none"></audio>
+<ol id="queueList"></ol>
+<button id="queueClear" type="button">Clear queue</button>
+</section>
 <div id="list"></div><p class="tag">A Crossroads Studios show · New episodes Thursdays</p></main>
 <script>
+/* Up Next queue (Hanna, 2026-12-25): "+ Queue" lines episodes up in the
+   queue player above; they play back-to-back in the order shown.
+   Slide the handle to reorder. Saved on this device. */
+var QUEUE_KEY = 'were-all-in-queue-v1';
+var userQueue = [];
+var EPS = [];
+var qAudio = document.getElementById('queuePlayer');
+function saveQueue(){ try{ localStorage.setItem(QUEUE_KEY, JSON.stringify(userQueue)); }catch(e){} }
+function restoreQueue(){
+  try{
+    var arr = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]');
+    if (Array.isArray(arr)) userQueue = arr.filter(function(it){ return it && it.file && it.title; });
+  }catch(e){ userQueue = []; }
+}
+function playQueueItem(item){
+  document.getElementById('nowPlaying').textContent =
+    'Now playing from your queue: Episode ' + item.n + ' — ' + item.title;
+  qAudio.src = item.file;
+  qAudio.load();
+  var p = qAudio.play();
+  if (p && p.catch) p.catch(function(){});
+}
+function advanceQueue(){
+  if (!userQueue.length) return false;
+  var item = userQueue.shift();
+  saveQueue(); renderQueue();
+  playQueueItem(item);
+  return true;
+}
+qAudio.addEventListener('ended', function(){
+  if (!advanceQueue())
+    document.getElementById('nowPlaying').textContent = 'Queue finished.';
+});
+function renderQueue(){
+  var card = document.getElementById('queueCard');
+  var list = document.getElementById('queueList');
+  card.hidden = userQueue.length === 0 && !qAudio.src;
+  document.getElementById('queueHead').textContent = 'Up Next (' + userQueue.length + ')';
+  list.innerHTML = '';
+  userQueue.forEach(function(item, qi){
+    var li = document.createElement('li'); li.className = 'q-item';
+    var handle = document.createElement('span');
+    handle.className = 'q-handle'; handle.innerHTML = '&#9776;';
+    handle.setAttribute('aria-label', 'Drag to reorder');
+    var main = document.createElement('button');
+    main.type = 'button'; main.className = 'q-main';
+    main.textContent = 'Episode ' + item.n + ' — ' + item.title + (item.dur ? ' · ' + item.dur : '');
+    main.addEventListener('click', function(){
+      userQueue.splice(qi, 1); saveQueue(); renderQueue(); playQueueItem(item);
+    });
+    var rm = document.createElement('button');
+    rm.type = 'button'; rm.className = 'q-remove'; rm.innerHTML = '&#10005;';
+    rm.setAttribute('aria-label', 'Remove from queue');
+    rm.addEventListener('click', function(){
+      userQueue.splice(qi, 1); saveQueue(); renderQueue();
+    });
+    li.appendChild(handle); li.appendChild(main); li.appendChild(rm);
+    list.appendChild(li);
+    attachQueueDrag(handle, li, qi);
+  });
+}
+function addToQueue(ep, btn){
+  userQueue.push({n: ep.n, title: ep.title, dur: ep.dur || '', file: ep.file});
+  saveQueue(); renderQueue();
+  if (btn){
+    var old = btn.innerHTML;
+    btn.innerHTML = '&#10003; Added'; btn.classList.add('added');
+    setTimeout(function(){ btn.innerHTML = old; btn.classList.remove('added'); }, 1300);
+  }
+  document.getElementById('queueCard').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function attachQueueDrag(handle, li, qi){
+  handle.addEventListener('pointerdown', function(ev){
+    ev.preventDefault();
+    var list = document.getElementById('queueList');
+    var items = Array.prototype.slice.call(list.children);
+    var h = li.offsetHeight || 48;
+    var startY = ev.clientY;
+    var target = qi;
+    li.classList.add('q-dragging');
+    try{ handle.setPointerCapture(ev.pointerId); }catch(e){}
+    function onMove(e2){
+      var dy = e2.clientY - startY;
+      li.style.transform = 'translateY(' + dy + 'px)';
+      target = Math.max(0, Math.min(items.length - 1, qi + Math.round(dy / h)));
+      items.forEach(function(el, i){
+        if(el === li) return;
+        var shift = 0;
+        if(qi < target && i > qi && i <= target) shift = -h;
+        if(qi > target && i < qi && i >= target) shift = h;
+        el.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+      });
+    }
+    function onUp(){
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+      items.forEach(function(el){ el.style.transform = ''; });
+      li.classList.remove('q-dragging');
+      if(target !== qi){
+        var moved = userQueue.splice(qi, 1)[0];
+        userQueue.splice(target, 0, moved);
+        saveQueue();
+      }
+      renderQueue();
+    }
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
+  });
+}
+
+document.getElementById('queueClear').addEventListener('click', function(){
+  userQueue = []; saveQueue(); renderQueue();
+});
 fetch('episodes.json').then(r=>r.json()).then(eps=>{
- document.getElementById('list').innerHTML=eps.map(e=>
- `<div class="ep"><h2>Episode ${e.n} - ${e.title}</h2><p>${e.desc}</p><p>${e.dur}</p><audio controls preload="none" src="${e.file}"></audio></div>`).join('');
+ EPS = eps;
+ var list = document.getElementById('list');
+ eps.forEach(function(e){
+   var div = document.createElement('div'); div.className = 'ep';
+   div.innerHTML = '<h2>Episode ' + e.n + ' - ' + e.title + '</h2><p>' + e.desc +
+     '</p><p>' + e.dur + '</p>';
+   var q = document.createElement('button');
+   q.type = 'button'; q.className = 'q-add'; q.innerHTML = '+ Queue';
+   q.setAttribute('aria-label', 'Add Episode ' + e.n + ' to queue');
+   q.addEventListener('click', function(){ addToQueue(e, q); });
+   div.appendChild(q);
+   var a = document.createElement('audio');
+   a.controls = true; a.preload = 'none'; a.src = e.file;
+   a.style.marginTop = '12px';
+   div.appendChild(a);
+   list.appendChild(div);
+ });
+ restoreQueue();
+ renderQueue();
 });
 </script></body></html>
